@@ -1273,7 +1273,7 @@ function onboardingItems(q,r){
   if(!out.has("acct")&&q.acct==="xeroAppr") items.push("A workshop to design the approval workflow in Xero, a written Integration Specification for both parties to sign, and the build and acceptance testing it describes.");
   const tn=r.trainShown??r.trainN;
   if(tn) items.push(tn+" remote training session"+(tn===1?"":"s")+" for users and supervisors.");
-  items.push("First month live: we review matching results and hand-overs with your team, tune supplier rules, tolerance buffers and auto-post settings, and hold a short weekly check-in. Day-to-day support is part of the subscription.");
+  items.push("First month live: we review matching results and hand-overs with your team, tune supplier rules, tolerance buffers and auto-post settings, and hold regular check-in meetings as agreed with you.");
   return items;
 }
 
@@ -1313,7 +1313,7 @@ function buildOrderPdf(q,p,opts={}){
     ["Companies / entities covered",ents+(ents>1?" companies":" company")+(custName&&ents===1?": "+custName:"")],
     ["Users","Unlimited named Users"],
     ["Reservation system connection",RES[q.ressys]||""],
-    ["Accounting system connection",q.acct==="xeroPost"?acctLong(q):q.acct==="xeroAppr"?acctLong(q):"None"],
+    ["Accounting system connection",q.acct==="xeroPost"||q.acct==="xeroAppr"?acctLong(q):q.ressys==="tourplan"?"Tourplan: approved supplier invoices are exported to Tourplan":"None"],
     ["Records in your Microsoft 365","Included: invoices, matching, queries and history filed in your SharePoint, plus a weekly export"],
     ["Queries and supplier corrections","Included: Microsoft Teams queries and supplier correction emails"],
     ["Monthly invoice allowance",n0(r.alw)+" Processed Invoices per calendar month"],
@@ -1549,7 +1549,7 @@ function show(v){
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{show(b.dataset.view);window.scrollTo(0,0)});
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["quote","saved","prices"].includes(h))show(h)});
 
-const APP_VERSION="2026-12-27c";$("appVer").textContent=APP_VERSION;
+const APP_VERSION="2026-12-27d";$("appVer").textContent=APP_VERSION;
 window.__svq={buildPdf,buildOrderPdf,calc,get state(){return state},get prices(){return prices},get seller(){return seller}};
 fillForm(); fillPrices(); fillSeller(); fillSignCfg(); renderSaved(); render(); renderSign(); showDefaultsInfo(); loadRepoDefaults();
 const h0=location.hash.slice(1); show(["quote","saved","prices"].includes(h0)?h0:"quote");
