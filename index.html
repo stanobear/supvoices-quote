@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="vendor/jspdf.plugin.autotable.min.js"></script>
+<script src="vendor/fonts.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
@@ -196,7 +197,7 @@ details li span{color:var(--muted)}
       <div class="f"><label for="currency">Currency</label>
         <select id="currency" data-k="currency"><option>GBP</option><option>EUR</option><option>USD</option></select></div>
       <div class="f"><label for="ressys">Reservation system</label>
-        <select id="ressys" data-k="ressys"><option value="tourplan">TourPlan</option><option value="nitro">Nitro</option><option value="other">Other system</option><option value="none">None / spreadsheet</option></select>
+        <select id="ressys" data-k="ressys"><option value="tourplan">Tourplan</option><option value="nitro">Nitro</option><option value="other">Other system</option><option value="none">None / spreadsheet</option></select>
         <span class="q">Where do vouchers or purchase orders live?</span></div>
       <div class="f"><label for="users">People who process invoices</label><input id="users" type="number" min="1" inputmode="numeric" data-k="users">
         <span class="q">For the savings estimate. Users are unlimited.</span></div>
@@ -318,7 +319,8 @@ details li span{color:var(--muted)}
     <textarea id="notes" data-k="notes" placeholder="Pain points, who decides, next step, go-live month…"></textarea>
     <div class="f"><label for="pdfMsg">Message on the quote</label>
       <textarea id="pdfMsg" data-k="pdfMsg" placeholder="Optional. For example: Thank you for your time on Tuesday. As agreed, this covers go-live before the 2027 season."></textarea></div>
-    <label class="check"><input type="checkbox" id="pdfSavings" data-k="pdfSavings"><span><b>Show savings estimate on the quote</b><small>Hours, cost today and payback. Turn off if the client didn't share figures.</small></span></label>
+    <label class="check"><input type="checkbox" id="pdfSavings" data-k="pdfSavings"><span><b>Show savings estimate on the quote</b><small>Hours, cost today, value saved and payback. Off by default: the figures are estimates and can start a debate about times.</small></span></label>
+    <label class="check"><input type="checkbox" id="showYear" data-k="showYear"><span><b>Show first-year total on the quote</b><small>12 months of subscription plus setup, as a line in the key terms.</small></span></label>
   </div>
 
   <!-- RESULT -->
@@ -400,7 +402,7 @@ details li span{color:var(--muted)}
       <li>Where are invoices stored today, and could an auditor find one in a minute?</li>
       <li>Do you use Microsoft 365 with SharePoint and Teams? Who in IT would connect it?</li>
       <li>Which accounting system do you use? <span>Xero is supported; others on request.</span></li>
-      <li>Does TourPlan already send supplier invoices to Xero? <span>If yes, decide which system creates the bill, or you'll get duplicates.</span></li>
+      <li>Does Tourplan already send supplier invoices to Xero? <span>If yes, decide which system creates the bill, or you'll get duplicates.</span></li>
       <li>Where are supplier bills approved today, and by whom? <span>Steer towards approval in Supvoices.</span></li>
       <li>How are suppliers paid: Xero batch payments, the banking app, something else?</li>
       <li>Do people edit or delete bills in Xero after they're posted?</li>
@@ -468,7 +470,7 @@ details li span{color:var(--muted)}
     <div class="bh"><h2>Setup</h2></div>
     <div class="grid">
       <div class="f"><label for="p_onb">Dedicated instance and configuration</label><input id="p_onb" type="number" step="50" data-p="onb" inputmode="decimal"></div>
-      <div class="f"><label for="p_rsTp">Connect TourPlan</label><input id="p_rsTp" type="number" step="50" data-p="rsTp" inputmode="decimal"></div>
+      <div class="f"><label for="p_rsTp">Connect Tourplan</label><input id="p_rsTp" type="number" step="50" data-p="rsTp" inputmode="decimal"></div>
       <div class="f"><label for="p_rsNi">Connect Nitro</label><input id="p_rsNi" type="number" step="50" data-p="rsNi" inputmode="decimal"></div>
       <div class="f"><label for="p_rsOt">Connect other system</label><input id="p_rsOt" type="number" step="50" data-p="rsOt" inputmode="decimal"></div>
       <div class="f"><label for="p_spSetup">SharePoint records setup</label><input id="p_spSetup" type="number" step="50" data-p="spSetup" inputmode="decimal"></div>
@@ -583,7 +585,7 @@ const today=()=>new Date().toISOString().slice(0,10);
 const BLANK={company:"",contact:"",contactEmail:"",qdate:today(),currency:"GBP",ressys:"tourplan",users:2,entities:1,
   inv:0,peak:0,suppliers:0,statements:0,minBase:8,minFile:2,pctProb:25,minProb:20,salary:30000,hoursYear:1700,
   allowance:"",term:"12",training:2,acct:"none",discSetup:0,discMonthly:0,eaOn:false,eaPct:"",
-  pctStp:50,minStp:0.5,emails:"",minEmail:1,cutRest:40,cutProb:40,notes:"",pdfMsg:"",pdfSavings:true,showSetupItems:true,setupOff:{},
+  pctStp:50,minStp:0.5,emails:"",minEmail:1,cutRest:40,cutProb:40,notes:"",pdfMsg:"",pdfSavings:false,showYear:false,showSetupItems:true,setupOff:{},
   legalName:"",companyNo:"",taxId:"",region:"",address:"",billingContact:"",noticesEmail:"",startDate:"",goLive:"",signName:"",signTitle:"",poNumber:"",specialTerms:""};
 const SAMPLE=Object.assign({},BLANK,{company:"Example: Highland Coach Tours",contact:"Sample contact",inv:420,peak:900,suppliers:380,statements:4,users:3,minBase:9,pctProb:30,minProb:25,salary:32000,_sample:true});
 
@@ -614,7 +616,7 @@ const CURNAME={GBP:"pounds sterling",EUR:"euros",USD:"US dollars"};
 const ACCT={none:{short:"",label:"None"},
   xeroPost:{short:"Xero posting",label:"Xero posting"},
   xeroAppr:{short:"Approval in Xero",label:"Approval in Xero"}};
-const RES={tourplan:"TourPlan",nitro:"Nitro",other:"Other system (to be agreed)",none:"None"};
+const RES={tourplan:"Tourplan",nitro:"Nitro",other:"Other system (to be agreed)",none:"None"};
 function toast(t){const el=$("toast");el.textContent=t;el.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>el.hidden=true,2000)}
 
 /* ================= calculation ================= */
@@ -668,7 +670,7 @@ function calc(s,p){
   // setup
   // Each item: [label, amount, key]. Unticked items (s.setupOff[key]) are left out of the fee and of the onboarding lists.
   const setupAll=[["Dedicated instance and configuration",p.onb,"onb"]];
-  const rs={tourplan:["Connect TourPlan",p.rsTp,"rs"],nitro:["Connect Nitro",p.rsNi,"rs"],other:["Connect your reservation system",p.rsOt,"rs"]}[s.ressys];
+  const rs={tourplan:["Connect Tourplan",p.rsTp,"rs"],nitro:["Connect Nitro",p.rsNi,"rs"],other:["Connect your reservation system",p.rsOt,"rs"]}[s.ressys];
   if(rs&&rs[1]) setupAll.push(rs);
   if(p.spSetup) setupAll.push(["SharePoint records setup",p.spSetup,"sp"]);
   const blocks=Math.ceil(num(s.suppliers)/100); if(blocks&&p.supp) setupAll.push(["Import of "+n0(num(s.suppliers))+" suppliers",blocks*p.supp,"supp"]);
@@ -1070,118 +1072,187 @@ const docsList=()=>{const b=(seller.legalBase||"supvoices.com/legal").replace(/\
 const earlyAdopterTerm=(q,r)=>"Early-adopter offer: the Monthly subscription fee is reduced by "+n1(r.eaPct)+"% for the first 12 months in return for the Customer agreeing, where satisfied with the Service, to (a) a short written testimonial, (b) one reference call per quarter with prospective customers, and (c) use of its name and logo on "+(seller.web||"supvoices.com")+", each subject to the Customer's approval of the final wording. These commitments can be withdrawn at any time; if withdrawn, the reduction ends from the next invoice.";
 
 /* ================= quote PDF ================= */
+/* ================= quote PDF (branded layout) ================= */
+// Brand fonts are embedded from vendor/fonts.js; if they're missing, Helvetica is used.
+function svFonts(doc){
+  const F=window.SV_FONTS;
+  if(!F) return false;
+  try{
+    [["SG-700","Grotesk","bold"],["PS-400","Plex","normal"],["PS-600","Plex","bold"],["PM-500","PlexMono","normal"]].forEach(([k,fam,st])=>{
+      doc.addFileToVFS(k+".ttf",F[k]); doc.addFont(k+".ttf",fam,st);
+    });
+    return true;
+  }catch(e){console.warn("fonts",e);return false}
+}
 function buildPdf(q,p){
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF({unit:"mm",format:"a4"});
-  const r=calc(q,p), c=q.currency, L=PL, R=PR, CW=PCW, {INK,MUTED,NAVY,TINT}=PC;
-  const m=(v,dp)=>pdfText(money(v,c,dp));
-  const no=quoteNo(q);
-  const qd=dateOf(q.qdate)||new Date();
-  const valid=new Date(qd.getTime()+num(seller.valid||30)*864e5);
-  const k=pdfKit(doc);
-  pdfHeader(doc,"QUOTE",no,fmtDate(qd));
+  const brand=svFonts(doc);
+  const r=calc(q,p), c=q.currency, no=quoteNo(q);
+  const T=s=>brand?String(s??"").replace(/\u2212/g,"-").replace(/[\u00A0\u202F]/g," "):pdfText(s);
+  const m=(v,dp)=>T(money(v,c,dp));
+  const FONT={display:brand?["Grotesk","bold"]:["helvetica","bold"],body:brand?["Plex","normal"]:["helvetica","normal"],
+    strong:brand?["Plex","bold"]:["helvetica","bold"],mono:brand?["PlexMono","normal"]:["helvetica","bold"]};
+  const font=(role,size,color)=>{doc.setFont(...FONT[role]);doc.setFontSize(size);if(color)doc.setTextColor(...color)};
+  const C={navy:[20,35,60],navy2:[36,57,94],green:[43,182,115],greenInk:[23,128,76],mist:[238,242,246],ink:[20,35,60],muted:[91,107,130],line:[214,222,232],pale:[185,197,214],white:[255,255,255],tint:[241,244,248]};
+  const W=210,H=297,L=16,R=W-16,CW=R-L,BOTTOM=283,PAD=5;
+  const mmPt=0.3528, lh=(size,f=1.42)=>size*mmPt*f;
+  const qd=dateOf(q.qdate)||new Date(), valid=new Date(qd.getTime()+num(seller.valid||30)*864e5);
+  const spaced=(s,x,y,size,role,color,align)=>{font(role,size,color);const cs=size*0.045;const t=T(s).toUpperCase();
+    let xx=x; if(align==="right") xx=x-(doc.getTextWidth(t)+cs*(t.length-1)); doc.text(t,xx,y,{charSpace:cs})};
+  const wrap=(s,w,role,size)=>{font(role,size);return doc.splitTextToSize(T(s),w)};
 
-  // parties
-  let y=52; const col2=L+CW/2+4;
-  doc.setFontSize(7.5); doc.setTextColor(...MUTED); doc.setFont("helvetica","bold");
-  doc.text("PREPARED FOR",L,y); doc.text("PREPARED BY",col2,y);
-  doc.setFontSize(12); doc.setTextColor(...INK);
-  const cl=doc.splitTextToSize(pdfText(q.legalName||q.company||"Client"),CW/2-6); doc.text(cl,L,y+6);
-  doc.text(pdfText(seller.company||"Supvoices"),col2,y+6);
-  doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor(...MUTED);
-  let yl=y+6+cl.length*5; [q.contact,q.contactEmail].filter(Boolean).forEach(t=>{doc.text(pdfText(t),L,yl);yl+=4.6});
-  let yr=y+11; [seller.name&&(seller.name+(seller.title?", "+seller.title:"")),seller.email,seller.web].filter(Boolean).forEach(t=>{doc.text(pdfText(t),col2,yr);yr+=4.6});
-  k.y=Math.max(yl,yr)+3;
-  k.para("Valid until "+fmtDate(valid)+"   ·   Initial term: "+q.term+" months   ·   Prices in "+c+", excluding VAT",{size:9,color:MUTED,after:4});
-  if(q.pdfMsg&&q.pdfMsg.trim()) k.para(q.pdfMsg.trim(),{size:10,after:5});
+  const bg=()=>{doc.setFillColor(...C.mist);doc.rect(0,0,W,H,"F")};
+  let y;
+  const newPage=()=>{doc.addPage();bg();y=16};
 
-  // tiles
-  y=k.y;
-  const tiles=[["Monthly fee",m(r.monthly),"Includes "+n0(r.alw)+" invoices a month"],["Setup, one-off",m(r.setupNet),num(q.discSetup)?num(q.discSetup)+"% discount applied":"Invoiced on signature"],["First-year total",m(r.year1),"12 months + setup"]];
-  const tw=(CW-8)/3;
+  // ---- page 1: header band
+  bg();
+  doc.setFillColor(...C.navy); doc.rect(0,0,W,40,"F");
+  doc.setFillColor(...C.navy2); doc.roundedRect(L,13,11,11,2.4,2.4,"F");
+  doc.setDrawColor(...C.white); doc.setLineWidth(0.9); doc.setLineCap("round");
+  doc.line(L+2.6,16.3,L+8.4,16.3); doc.line(L+2.6,18.2,L+6.4,18.2);
+  doc.setDrawColor(...C.green); doc.setLineWidth(1.05); doc.line(L+2.9,20.6,L+4.3,22); doc.line(L+4.3,22,L+7.2,19);
+  font("display",19,C.white); doc.text("supvoices",L+14.5,21.3);
+  spaced("Quote",R,15,8,"strong",C.green,"right");
+  font("mono",11,C.white); doc.text(no,R,21,{align:"right"});
+  font("body",8.6,C.pale); doc.text("Issued "+fmtDate(qd),R,26,{align:"right"}); doc.text("Valid until "+fmtDate(valid),R,30.5,{align:"right"});
+
+  // ---- title
+  y=50;
+  spaced("For "+(q.company||q.legalName||"you"),L,y,8,"strong",C.greenInk); y+=9;
+  font("display",25,C.ink); doc.text("Supplier invoices, handled.",L,y); y+=7;
+  const lead=(q.pdfMsg&&q.pdfMsg.trim())||("From supplier invoice to "+rsName(q)+(r.acct!=="none"?" and Xero":"")+", on your own Supvoices instance.");
+  const leadL=wrap(lead,150,"body",10.5); font("body",10.5,C.muted); doc.text(leadL,L,y,{lineHeightFactor:1.4}); y+=leadL.length*lh(10.5,1.4)+5;
+
+  // ---- tiles
+  const tw=(CW-8)/3, th=31;
+  const tiles=[
+    {k:"Setup",v:m(r.setupNet),s:num(q.discSetup)?"One-off, invoiced on signing. "+num(q.discSetup)+"% discount applied.":"One-off, invoiced on signing.",dark:false},
+    {k:"Subscription",v:m(r.monthly),u:"/month",s:r.eaPct?"Months 1 to 12, then "+m(r.monthlyStd)+" a month.":"Monthly in advance.",dark:true},
+    {k:"Invoices included",pre:"Up to ",v:n0(r.alw),s:"A month. Above that, "+m(r.overPrice,2)+" per invoice.",dark:false}];
   tiles.forEach((t,i)=>{
     const x=L+i*(tw+4);
-    doc.setFillColor(...(i===0?NAVY:TINT)); doc.roundedRect(x,y,tw,26,2,2,"F");
-    doc.setFontSize(7.5); doc.setFont("helvetica","bold"); doc.setTextColor(...(i===0?PC.PALE:MUTED)); doc.text(t[0].toUpperCase(),x+5,y+7);
-    doc.setFontSize(17); doc.setTextColor(...(i===0?[255,255,255]:INK)); doc.text(t[1],x+5,y+16);
-    doc.setFontSize(8); doc.setFont("helvetica","normal"); doc.setTextColor(...(i===0?PC.PALE:MUTED)); doc.text(t[2],x+5,y+21.5);
+    if(t.dark){doc.setFillColor(...C.navy);doc.roundedRect(x,y,tw,th,3,3,"F")}
+    else{doc.setFillColor(...C.white);doc.setDrawColor(...C.line);doc.setLineWidth(0.25);doc.roundedRect(x,y,tw,th,3,3,"FD")}
+    spaced(t.k,x+5,y+7.5,7.4,"strong",t.dark?C.green:C.greenInk);
+    let vx=x+5;
+    if(t.pre){font("mono",11,t.dark?C.white:C.ink);doc.text(t.pre,vx,y+17.5);vx+=doc.getTextWidth(t.pre)}
+    font("mono",21,t.dark?C.white:C.ink); doc.text(t.v,vx,y+17.5); vx+=doc.getTextWidth(t.v);
+    if(t.u){font("mono",11,t.dark?C.white:C.ink);doc.text(t.u,vx+0.6,y+17.5)}
+    const sl=wrap(t.s,tw-10,"body",8.3); font("body",8.3,t.dark?C.pale:C.muted); doc.text(sl,x+5,y+23,{lineHeightFactor:1.35});
   });
-  k.y=y+34;
+  y+=th+5;
 
-  // savings
-  if(q.pdfSavings!==false&&r.inv>0&&r.hourly>0){
-    k.h2("What this means for your team",68);
-    k.table({head:[["BASED ON THE FIGURES YOU SHARED","PER MONTH"]],columnStyles:{1:{halign:"right",cellWidth:48}},body:[
-      ["Supplier invoices processed",n0(r.inv)],
-      ["Time spent on supplier invoices today",n0(r.hToday)+" hours"],
-      ["Estimated time with Supvoices",n0(r.hNew)+" hours"],
-      ["Time saved","+"+n0(r.hSaved)+" hours ("+n1(r.fte)+" FTE)"],
-      ["Value of time saved at "+m(r.hourly,2)+" per hour",m(r.saved)],
-      tot(isFinite(r.payback)?"Setup pays back in":"Net monthly benefit",isFinite(r.payback)?(r.payback<1?"under 1 month":n1(r.payback)+" months"):m(r.net))]});
-    // Only when the assumption stays within what was measured at a live client.
-    if(num(q.pctStp)<=50) k.para("Based on a live client: 70% of matched invoices approved as proposed; the rest handed to a person with the reason.",{size:8.8,color:PC.MUTED,after:6});
+  // ---- card engine: items are measured, cards split across pages when needed
+  function card(title,items,opts={}){
+    const titleH=title?9:0;
+    const first=items[0]?items[0].h:0, total=PAD*2+titleH+items.reduce((a,i)=>a+i.h,0);
+    // Keep a card whole when it fits on a page of its own; otherwise split it.
+    if(y+total>BOTTOM&&total<=BOTTOM-16&&(BOTTOM-y)<total*0.6) newPage();
+    else if(y+PAD*2+titleH+first>BOTTOM) newPage();
+    let segTop=y, cy=y+PAD+titleH, seg=[], segTitle=title;
+    const flush=()=>{
+      const h=cy+PAD-segTop-(seg.length?0:0);
+      doc.setFillColor(...(opts.fill||C.white)); doc.setDrawColor(...C.line); doc.setLineWidth(0.25);
+      doc.roundedRect(L,segTop,CW,h,3,3,opts.noBorder?"F":"FD");
+      if(segTitle){font("display",13,C.ink);doc.text(T(segTitle),L+6,segTop+PAD+4.6)}
+      seg.forEach(s=>s.it.draw(L+6,s.y,CW-12));
+      y=segTop+h+5;
+    };
+    items.forEach(it=>{
+      if(cy+it.h+PAD>BOTTOM&&seg.length){flush();newPage();segTop=y;cy=y+PAD;seg=[];segTitle=null}
+      seg.push({it,y:cy}); cy+=it.h;
+    });
+    flush();
+  }
+  const tick=(x,yy)=>{doc.setFillColor(...C.green);doc.circle(x+2,yy-1.1,2,"F");doc.setDrawColor(...C.white);doc.setLineWidth(0.45);doc.setLineCap("round");doc.line(x+1.05,yy-1.05,x+1.75,yy-0.35);doc.line(x+1.75,yy-0.35,x+3.05,yy-1.8)};
+  const tickItem=(text,w,size=9.2)=>{const lines=wrap(text,w-7,"body",size);const h=lines.length*lh(size,1.38)+2.3;
+    return {h,lines,draw:(x,yy)=>{tick(x,yy+3);font("body",size,C.ink);doc.text(lines,x+7,yy+3,{lineHeightFactor:1.38})}}};
+  const twoCol=(texts,size=9.2)=>{
+    const out=[]; for(let i=0;i<texts.length;i+=2){
+      const colW=(CW-12-8)/2, a=tickItem(texts[i],colW,size), b=texts[i+1]?tickItem(texts[i+1],colW,size):null;
+      out.push({h:Math.max(a.h,b?b.h:0),draw:(x,yy,w)=>{a.draw(x,yy);if(b)b.draw(x+colW+8,yy)}});
+    } return out;
+  };
+  const kv=(label,value,o={})=>{const lw=o.lw??30, size=o.size??9.2; const lines=wrap(value,CW-12-lw-(o.right?0:0),o.bold?"strong":"body",size);
+    const h=Math.max(lines.length*lh(size,1.38),4)+4.2;
+    return {h,draw:(x,yy,w)=>{
+      if(!o.first){doc.setDrawColor(...C.line);doc.setLineWidth(0.25);doc.line(x,yy,x+w,yy)}
+      if(o.right){font(o.bold?"strong":"body",size,C.ink);doc.text(T(label),x,yy+5.2);font(o.bold?"strong":"mono",size,C.ink);doc.text(T(value),x+w,yy+5.2,{align:"right"})}
+      else{spaced(label,x,yy+5.1,7.2,"strong",C.muted);font(o.bold?"strong":"body",size,C.ink);doc.text(lines,x+lw,yy+5.2,{lineHeightFactor:1.38})}
+    }}};
+  const para=(text,size=8.6,color=C.muted)=>{const lines=wrap(text,CW-12,"body",size);return {h:lines.length*lh(size,1.4)+2.5,draw:(x,yy)=>{font("body",size,color);doc.text(lines,x,yy+3.6,{lineHeightFactor:1.4})}}};
+  const gap=h=>({h,draw:()=>{}});
+
+  // ---- what's included
+  const inc=["Your own Supvoices instance, hosted in "+(q.region||seller.region||"the UK"),
+    "Matching to your vouchers or purchase orders"+(q.ressys==="tourplan"||q.ressys==="nitro"?" in "+RES[q.ressys]:""),
+    "Differences explained, with queries in Teams and supplier correction emails",
+    "Your records in your own SharePoint, plus a weekly export",
+    "Approval in Supvoices; every decision logged and reversible"];
+  if(r.acct==="xeroPost") inc.push("Xero bills and credit notes, with a daily integrity check");
+  if(r.acct==="xeroAppr") inc.push("Approval in Xero, as set out in the Integration Specification");
+  if(r.extraEnt) inc.push(r.extraEnt+" additional "+(r.extraEnt>1?"companies":"company")+" covered");
+  inc.push("Unlimited users","Hosting, AI processing, updates and support");
+  card("What's included",twoCol(inc));
+
+  // ---- key terms
+  const notice=seller.noticeMonths||3, pay=seller.payDays||7;
+  const kt=[];
+  kt.push(["Start",q.startDate?fmtDate(dateOf(q.startDate)):"On signing"]);
+  kt.push(["Term",q.term+" months, then renews yearly unless either side gives "+notice+" months' notice"]);
+  if(r.discPct) kt.push(["Discount",n1(r.discPct)+"% on the monthly fee"+(r.termPct?", including "+r.termPct+"% for a "+q.term+"-month term":"")]);
+  if(r.eaPct) kt.push(["Founding rate",m(r.monthly)+" a month for months 1 to 12, then "+m(r.monthlyStd)+" a month"]);
+  if(q.showYear) kt.push(["First year",m(r.year1)+", covering 12 months of subscription plus setup"]);
+  kt.push(["Payment","Setup on signing, subscription monthly in advance. Invoices due within "+pay+" days. Prices in "+(CURNAME[c]||c)+", excluding VAT"]);
+  kt.push(["Next step","Sign the order form "+no+" and return it to "+(seller.email||"us")+". We'll then agree a start date and book your onboarding"]);
+  card("Key terms",kt.map((row,i)=>kv(row[0],row[1],{first:i===0})));
+
+  // ---- optional: savings
+  if(q.pdfSavings===true&&r.inv>0&&r.hourly>0){
+    const rows=[["Supplier invoices processed",n0(r.inv)],["Time spent on supplier invoices today",n0(r.hToday)+" hours"],
+      ["Estimated time with Supvoices",n0(r.hNew)+" hours"],["Time saved","+"+n0(r.hSaved)+" hours ("+n1(r.fte)+" FTE)"],
+      ["Value of time saved at "+m(r.hourly,2)+" per hour",m(r.saved)]];
+    const items=rows.map((row,i)=>kv(row[0],row[1],{right:true,first:i===0}));
+    items.push(kv(isFinite(r.payback)?"Setup pays back in":"Net monthly benefit",isFinite(r.payback)?(r.payback<1?"under 1 month":n1(r.payback)+" months"):m(r.net),{right:true,bold:true}));
+    items.push(gap(1.5));
+    items.push(para("Per month, based on the figures you shared. Estimates, not a guarantee."+(num(q.pctStp)<=50?" Based on a live client: 70% of matched invoices approved as proposed; the rest handed to a person with the reason.":"")));
+    card("What this means for your team",items);
   }
 
-  // monthly
-  k.h2("Monthly subscription",60);
-  const mb=[["Subscription with an allowance of "+n0(r.alw)+" Processed Invoices per calendar month",m(r.subGross)]];
-  if(r.extraEnt) mb.push([r.extraEnt+" additional "+(r.extraEnt>1?"companies":"company")+" covered",m(r.extraEnt*p.entity)]);
-  if(r.acctMonth) mb.push([acctLong(q),m(r.acctMonth)]);
-  if(r.discPct) mb.push(["Discount "+n1(r.discPct)+"%"+(r.termPct?" (includes "+r.termPct+"% for a "+q.term+"-month term)":""),"-"+m(r.gross-r.monthlyStd)]);
-  if(r.eaPct){mb.push(tot("Monthly fee from month 13",m(r.monthlyStd)));mb.push(["Early-adopter reduction "+n1(r.eaPct)+"%, first 12 months","-"+m(r.monthlyStd-r.monthly)]);mb.push(tot("Monthly fee, months 1 to 12",m(r.monthly)))}
-  else mb.push(tot("Monthly fee",m(r.monthly)));
-  mb.push(["Each invoice above the allowance, billed monthly in arrears",m(r.overPrice,2)]);
-  k.table({head:[["ITEM","AMOUNT"]],columnStyles:{1:{halign:"right",cellWidth:40}},body:mb});
+  // ---- setup and onboarding
+  const su=[];
+  if(q.showSetupItems!==false){
+    const label=l=>({supp:"Supplier list import",stmt:"Statement matching rules"}[l[2]]||l[0]);
+    r.setup.forEach((l,i)=>su.push(kv(label(l),m(l[1]),{right:true,first:i===0})));
+    if(num(q.discSetup)) su.push(kv("Setup discount "+num(q.discSetup)+"%","-"+m(r.setupGross-r.setupNet),{right:true}));
+    su.push(kv("Setup fee",m(r.setupNet),{right:true,bold:true}));
+  } else su.push(kv("Setup fee, covering the onboarding below",m(r.setupNet),{right:true,bold:true,first:true}));
+  su.push(gap(3));
+  onboardingItems(q,r).forEach(t=>su.push(tickItem(t.replace(/\.$/,""),CW-12)));
+  card("Setup and onboarding",su);
 
-  // setup
-  const itemise=q.showSetupItems!==false;
-  k.h2("Setup and onboarding (one-off)",20+(itemise?r.setup.length*8:16));
-  const sb=[];
-  if(itemise){
-    r.setup.forEach(l=>sb.push([l[0],m(l[1])]));
-    if(num(q.discSetup)) sb.push(["Setup discount "+num(q.discSetup)+"%","-"+m(r.setupGross-r.setupNet)]);
-  }
-  sb.push(tot(itemise?"Setup fee":"Setup fee, covering the onboarding listed below"+(num(q.discSetup)?" (includes a "+num(q.discSetup)+"% discount)":""),m(r.setupNet)));
-  k.table({head:[["ITEM","AMOUNT"]],columnStyles:{1:{halign:"right",cellWidth:40}},body:sb});
-
-  // included
-  k.h2("Included in the subscription",40); k.y+=3;
-  k.list([
-    "Your own dedicated Supvoices instance, hosted in "+(q.region||seller.region||"the United Kingdom"),
-    "Matching of supplier invoices against your vouchers or purchase orders"+(q.ressys==="tourplan"||q.ressys==="nitro"?" in "+RES[q.ressys]:""),
-    "Differences explained, with queries in Microsoft Teams and supplier correction emails",
-    "Your records in your own SharePoint: every invoice, its matching, queries and history, plus a weekly export",
-    "Approval of invoices in Supvoices, with every decision logged and reversible",
-    ...(r.acct!=="none"?[acctLong(q)]:[]),
-    "Unlimited named users",
-    "Support and service levels as set out in Service Levels and Support"]);
-  k.h2("Onboarding included in the setup fee",40); k.y+=3;
-  k.list(onboardingItems(q,r));
-
-  // terms
+  // ---- terms
   const v=seller.docVersion||"1.0", base=(seller.legalBase||"supvoices.com/legal");
   const terms=[
-    "The initial term is "+q.term+" months from the Start Date. It then renews for further 12 months unless either party gives at least "+(seller.noticeMonths||3)+" months' written notice before the end of the current term.",
-    "The setup fee is invoiced on signature, the monthly fee monthly in advance, and invoices above the allowance monthly in arrears. Unused allowance does not carry over.",
+    "Unused allowance does not carry over. Invoices above the allowance are billed monthly in arrears.",
     "A Processed Invoice is each supplier invoice or credit note read by Supvoices, counted once. Files skipped as already uploaded and documents discarded as duplicates or not invoices are not counted.",
-    "Invoices are payable within "+(seller.payDays||7)+" days of the invoice date. Prices exclude VAT.",
     ...(r.acct==="xeroAppr"?[apprTerm(p,q.currency)]:[]),
-    "This quote is subject to the Supvoices Subscription Terms, Data Processing Agreement, Service Levels and Support, and Acceptable Use Policy (version "+v+"), published at "+base+"."];
+    "This quote is subject to the Supvoices Terms (version "+v+") published at "+base+"."];
   String(seller.terms||"").split(/\n+/).map(t=>t.trim()).filter(Boolean).forEach(t=>terms.push(t));
-  if(q.pdfSavings!==false&&r.inv>0&&r.hourly>0) terms.push("Savings are estimates based on the volumes, times and staff costs discussed and are not a guarantee.");
-  k.h2("Terms",30); k.y+=3;
-  k.list(terms,{size:8.5,color:MUTED,numbered:true});
+  const termItems=terms.map((t,i)=>{const lines=wrap(t,CW-12-6,"body",8.6);return {h:lines.length*lh(8.6,1.4)+2,draw:(x,yy)=>{font("strong",8.6,C.greenInk);doc.text((i+1)+".",x,yy+3.6);font("body",8.6,C.muted);doc.text(lines,x+6,yy+3.6,{lineHeightFactor:1.4})}}});
+  // next step, closing the terms card
+  card("Terms",termItems);
 
-  // next step
-  k.need(24);
-  doc.setFillColor(...TINT); doc.roundedRect(L,k.y,CW,18,2,2,"F");
-  doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.setTextColor(...INK); doc.text("To go ahead",L+5,k.y+7);
-  doc.setFont("helvetica","normal"); doc.setFontSize(9.3);
-  doc.text(pdfText("Sign the enclosed Order Form "+no+" and return it to "+(seller.email||"us")+". We will then agree a start date and book your onboarding."),L+5,k.y+12.5,{maxWidth:CW-10});
-  pdfFooter(doc,no);
+  // ---- footer on every page
+  const pages=doc.getNumberOfPages();
+  const left=[seller.company&&("Supvoices is a trading name of "+seller.company),seller.companyNo&&("Company no. "+seller.companyNo),seller.web].filter(Boolean).join("  ·  ");
+  for(let i=1;i<=pages;i++){doc.setPage(i);font("body",7.4,C.muted);doc.text(T(left),L,289);doc.text(no+"  ·  Page "+i+" of "+pages,R,289,{align:"right"})}
   doc.setProperties({title:"Supvoices quote "+no+" - "+(q.company||""),author:seller.company||"",subject:"Quote",creator:"Supvoices Quote Builder"});
   return doc;
 }
+
 function rsName(q){return q.ressys==="tourplan"||q.ressys==="nitro"?RES[q.ressys]:"your reservation system"}
 function acctLong(q){
   if(q.acct==="xeroPost") return "Xero posting: approved bills and credit notes posted to Xero, with a daily integrity check across Supvoices, "+rsName(q)+" and Xero";
@@ -1197,10 +1268,9 @@ function onboardingItems(q,r){
   if(!out.has("onb")) items.push("Your dedicated Supvoices instance set up in "+(q.region||seller.region||"the agreed hosting region")+".");
   if(!out.has("rs")) items.push(q.ressys==="none"?"Import of your open bookings or purchase orders.":"Connection to "+rs+" and first import of open vouchers or purchase orders.");
   if(!out.has("sp")) items.push("Connection to your SharePoint for records, using the setup guide for your IT team (your IT team completes the Microsoft 365 steps).");
-  if(!out.has("supp")) items.push("Import of your supplier list"+(num(q.suppliers)?" ("+n0(num(q.suppliers))+" suppliers)":"")+" and matching rules (tolerance buffers, auto-post settings).");
+  if(!out.has("supp")) items.push("Import of your supplier list and matching rules (tolerance buffers, auto-post settings).");
   if(out.has("acct")){} else if(q.acct==="xeroPost") items.push("Connection to your Xero organisation, and mapping of account codes, tax rates, tracking categories and supplier contacts, which you confirm before the first bill is posted.");
   if(!out.has("acct")&&q.acct==="xeroAppr") items.push("A workshop to design the approval workflow in Xero, a written Integration Specification for both parties to sign, and the build and acceptance testing it describes.");
-  if(num(q.statements)&&!out.has("stmt")) items.push("Statement matching rules for "+n0(num(q.statements))+" supplier"+(num(q.statements)>1?"s":"")+" that send monthly statements.");
   const tn=r.trainShown??r.trainN;
   if(tn) items.push(tn+" remote training session"+(tn===1?"":"s")+" for users and supervisors.");
   items.push("Support during your first month of live use.");
@@ -1479,7 +1549,7 @@ function show(v){
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{show(b.dataset.view);window.scrollTo(0,0)});
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["quote","saved","prices"].includes(h))show(h)});
 
-const APP_VERSION="2026-12-27";$("appVer").textContent=APP_VERSION;
+const APP_VERSION="2026-12-27b";$("appVer").textContent=APP_VERSION;
 window.__svq={buildPdf,buildOrderPdf,calc,get state(){return state},get prices(){return prices},get seller(){return seller}};
 fillForm(); fillPrices(); fillSeller(); fillSignCfg(); renderSaved(); render(); renderSign(); showDefaultsInfo(); loadRepoDefaults();
 const h0=location.hash.slice(1); show(["quote","saved","prices"].includes(h0)?h0:"quote");
