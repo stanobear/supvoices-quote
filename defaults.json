@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-27T21:46:08.072Z",
+  "updated": "2026-12-27T22:12:16.100Z",
   "prices": {
     "base": 425,
     "incl": 100,
@@ -32,17 +32,17 @@
     "dayRate": 600
   },
   "seller": {
-    "company": "Supvoices Ltd",
-    "companyNo": "",
+    "company": "SR TravelTech Services Ltd",
+    "companyNo": "16349999",
     "vat": "",
     "web": "supvoices.com",
-    "address": "",
-    "email": "hello@supvoices.com",
+    "address": "78 York Street, London, W1H 1DP, United Kingdom",
+    "email": "legal@supvoices.com",
     "billing": "accounts@supvoices.com",
     "notices": "legal@supvoices.com",
     "region": "United Kingdom (London)",
-    "name": "",
-    "title": "",
+    "name": "Stan Kozar",
+    "title": "Director",
     "docVersion": "1.0",
     "legalBase": "supvoices.com/legal",
     "valid": "14",
