@@ -209,7 +209,9 @@ details li span{color:var(--muted)}
     <div class="bh"><h2>Volume</h2><span class="tag">How much</span></div>
     <div class="grid">
       <div class="f"><label for="inv">Supplier invoices per month</label><input id="inv" type="number" min="0" inputmode="numeric" data-k="inv">
-        <span class="q">Average across the year. Last year's total ÷ 12. Include credit notes.</span></div>
+        <span class="q">Average across the year. Count invoices and credit notes posted, not emails or files.</span></div>
+      <div class="f"><label for="emails">Supplier emails per month</label><input id="emails" type="number" min="0" inputmode="numeric" data-k="emails" placeholder="Auto">
+        <span class="q" id="emailsHint">Many emails carry several invoices (2.2 on average at a live client). Leave empty to estimate.</span></div>
       <div class="f"><label for="peak">Invoices in the busiest month</label><input id="peak" type="number" min="0" inputmode="numeric" data-k="peak">
         <span class="q">Helps choose the allowance.</span></div>
       <div class="f"><label for="suppliers">Active suppliers</label><input id="suppliers" type="number" min="0" inputmode="numeric" data-k="suppliers">
@@ -223,11 +225,13 @@ details li span{color:var(--muted)}
     <div class="bh"><h2>Time today</h2><span class="tag">Per invoice</span></div>
     <div class="grid">
       <div class="f"><label for="minBase">Minutes for a clean invoice</label><div class="suffix"><input id="minBase" type="number" min="0" step="0.5" inputmode="decimal" data-k="minBase"><span>min</span></div>
-        <span class="q">Open it, find the voucher, check, key it in. Ask them to time one.</span></div>
+        <span class="q">Find the voucher, check, key it in. Ask them to time one.</span></div>
+      <div class="f"><label for="minEmail">Minutes per email to open and save attachments</label><div class="suffix"><input id="minEmail" type="number" min="0" step="0.5" inputmode="decimal" data-k="minEmail"><span>min</span></div>
+        <span class="q">With Supvoices the whole email is dragged in: a few seconds.</span></div>
       <div class="f"><label for="minFile">Minutes to save and file it</label><div class="suffix"><input id="minFile" type="number" min="0" step="0.5" inputmode="decimal" data-k="minFile"><span>min</span></div>
         <span class="q">Rename, save to the folder, attach to the booking.</span></div>
       <div class="f"><label for="pctProb">Invoices with a difference</label><div class="suffix"><input id="pctProb" type="number" min="0" max="100" inputmode="decimal" data-k="pctProb"><span>%</span></div>
-        <span class="q">Amount doesn't match, voucher missing or closed, wrong rate.</span></div>
+        <span class="q">Amount doesn't match, voucher missing, extra charges. A live client had 18% handed to a person, half of them for amounts.</span></div>
       <div class="f"><label for="minProb">Extra minutes per difference</label><div class="suffix"><input id="minProb" type="number" min="0" step="1" inputmode="decimal" data-k="minProb"><span>min</span></div>
         <span class="q">Chasing ops, emailing the supplier, waiting, re-checking.</span></div>
     </div>
@@ -272,7 +276,7 @@ details li span{color:var(--muted)}
   <details>
     <summary>Assumptions with Supvoices</summary>
     <div class="in" style="display:grid;gap:12px">
-      <p class="note" style="margin:0">Estimates, not measured results. Agree them with the client and keep them conservative.</p>
+      <p class="note" style="margin:0">Estimates. Agree them with the client and keep them conservative. Measured at a live client in Dec 2026: 70% of matched invoices approved as proposed, 18% of invoices handed to a person with the reason.</p>
       <div class="grid">
         <div class="f"><label for="pctStp">Invoices that go straight through</label><div class="suffix"><input id="pctStp" type="number" min="0" max="100" inputmode="decimal" data-k="pctStp"><span>%</span></div></div>
         <div class="f"><label for="minStp">Minutes per straight-through invoice</label><div class="suffix"><input id="minStp" type="number" min="0" step="0.5" inputmode="decimal" data-k="minStp"><span>min</span></div></div>
@@ -579,7 +583,7 @@ const today=()=>new Date().toISOString().slice(0,10);
 const BLANK={company:"",contact:"",contactEmail:"",qdate:today(),currency:"GBP",ressys:"tourplan",users:2,entities:1,
   inv:0,peak:0,suppliers:0,statements:0,minBase:8,minFile:2,pctProb:25,minProb:20,salary:30000,hoursYear:1700,
   allowance:"",term:"12",training:2,acct:"none",discSetup:0,discMonthly:0,eaOn:false,eaPct:"",
-  pctStp:50,minStp:1,cutRest:40,cutProb:40,notes:"",pdfMsg:"",pdfSavings:true,showSetupItems:true,setupOff:{},
+  pctStp:50,minStp:0.5,emails:"",minEmail:1,cutRest:40,cutProb:40,notes:"",pdfMsg:"",pdfSavings:true,showSetupItems:true,setupOff:{},
   legalName:"",companyNo:"",taxId:"",region:"",address:"",billingContact:"",noticesEmail:"",startDate:"",goLive:"",signName:"",signTitle:"",poNumber:"",specialTerms:""};
 const SAMPLE=Object.assign({},BLANK,{company:"Example: Highland Coach Tours",contact:"Sample contact",inv:420,peak:900,suppliers:380,statements:4,users:3,minBase:9,pctProb:30,minProb:25,salary:32000,_sample:true});
 
@@ -626,10 +630,12 @@ function calc(s,p){
   const hourly=num(s.hoursYear)>0?num(s.salary)/num(s.hoursYear):0;
   const prob=num(s.pctProb)/100;
   // time today vs with Supvoices (records filed in SharePoint automatically, so filing time goes)
-  const minToday=inv*(num(s.minBase)+num(s.minFile))+inv*prob*num(s.minProb);
+  const EMAIL_RATIO=2.2, SEC_PER_EMAIL_NEW=5;
+  const emails=num(s.emails)>0?num(s.emails):(inv>0?Math.round(inv/EMAIL_RATIO):0);
+  const minToday=inv*(num(s.minBase)+num(s.minFile))+inv*prob*num(s.minProb)+emails*num(s.minEmail);
   const hToday=minToday/60, costToday=hToday*hourly;
   const stp=Math.min(1,num(s.pctStp)/100);
-  const minNew=inv*stp*num(s.minStp)+inv*(1-stp)*(num(s.minBase)*(1-num(s.cutRest)/100))+inv*prob*num(s.minProb)*(1-num(s.cutProb)/100);
+  const minNew=inv*stp*num(s.minStp)+inv*(1-stp)*(num(s.minBase)*(1-num(s.cutRest)/100))+inv*prob*num(s.minProb)*(1-num(s.cutProb)/100)+emails*SEC_PER_EMAIL_NEW/60;
   const hNew=minNew/60;
   const hSaved=Math.max(0,hToday-hNew), saved=Math.max(0,(hToday-hNew)*hourly);
   const fte=num(s.hoursYear)>0?hSaved/(num(s.hoursYear)/12):0;
@@ -684,7 +690,9 @@ function calc(s,p){
   const valuePct=saved>0?(monthly+expOver)/saved*100:Infinity;
   const perInv=alw>0?monthly/alw:0;
   const year1=(monthly+expOver)*12+setupNet;
-  return {setupAll,setupFree,leftOut,trainShown,acct,acctMonth,hourly,hToday,costToday,hNew,hSaved,saved,fte,alw,autoAlw,lines,gross,subGross,extraEnt,termPct,discPct,monthlyStd,eaPct,monthly,overPrice,expOverN,expOver,peakOverN,
+  const peakFlag=num(s.peak)>0&&num(s.peak)>alw*1.25;
+  const peakOverCost=Math.max(0,num(s.peak)-alw)*overPrice;
+  return {emails,peakFlag,peakOverCost,setupAll,setupFree,leftOut,trainShown,acct,acctMonth,hourly,hToday,costToday,hNew,hSaved,saved,fte,alw,autoAlw,lines,gross,subGross,extraEnt,termPct,discPct,monthlyStd,eaPct,monthly,overPrice,expOverN,expOver,peakOverN,
     setup,setupGross,setupNet,trainN,net,payback,valuePct,perInv,year1,inv};
 }
 
@@ -717,6 +725,7 @@ function render(){
   else if(r.valuePct<=prices.valueMax) chip='<span class="chip ok">Fees are '+n0(r.valuePct)+'% of the saving</span>';
   else if(r.valuePct<=100) chip='<span class="chip warn">Fees are '+n0(r.valuePct)+'% of the saving, above your '+prices.valueMax+'% target</span>';
   else chip='<span class="chip bad">Fees are more than the saving</span>';
+  if(r.peakFlag) chip+=' <span class="chip warn">Peak month is well above the allowance: '+n0(r.peakOverN)+' invoices over, about '+money(r.peakOverCost,c)+' extra that month</span>';
   if(r.expOverN) chip+=' <span class="chip warn">Average volume is '+n0(r.expOverN)+' over the allowance</span>';
   $("rChip").innerHTML=chip;
 
@@ -738,6 +747,7 @@ function render(){
 
   $("allowanceHint").textContent=num(state.allowance)>0?"Auto would be "+n0(r.autoAlw)+".":"Auto: "+n0(r.autoAlw)+" (volume rounded up to the next 50).";
   $("eaPctRow").hidden=!state.eaOn;
+  $("emailsHint").textContent=num(state.emails)>0?"Many emails carry several invoices (2.2 on average at a live client).":"Many emails carry several invoices (2.2 on average at a live client). Estimated: "+n0(r.emails)+".";
   $("setupItems").innerHTML=r.setupAll.map(l=>'<label class="'+(l.charged?"":"off")+'"><input type="checkbox" data-setup="'+l[2]+'"'+(l.charged?" checked":"")+'><span class="nm">'+esc(l[0])+'</span><span class="am">'+money(l[1],c)+'</span></label>').join("")
     +'<div class="setup-total"><span>Setup fee'+(num(state.discSetup)?" after "+num(state.discSetup)+"% discount":"")+'</span><span>'+money(r.setupNet,c)+'</span></div>';
   $("acctHint").textContent={none:"Recommended: approve in Supvoices, post approved bills to Xero.",
@@ -1108,6 +1118,8 @@ function buildPdf(q,p){
       ["Time saved","+"+n0(r.hSaved)+" hours ("+n1(r.fte)+" FTE)"],
       ["Value of time saved at "+m(r.hourly,2)+" per hour",m(r.saved)],
       tot(isFinite(r.payback)?"Setup pays back in":"Net monthly benefit",isFinite(r.payback)?(r.payback<1?"under 1 month":n1(r.payback)+" months"):m(r.net))]});
+    // Only when the assumption stays within what was measured at a live client.
+    if(num(q.pctStp)<=50) k.para("Based on a live client: 70% of matched invoices approved as proposed; the rest handed to a person with the reason.",{size:8.8,color:PC.MUTED,after:6});
   }
 
   // monthly
@@ -1151,7 +1163,7 @@ function buildPdf(q,p){
   const terms=[
     "The initial term is "+q.term+" months from the Start Date. It then renews for further 12 months unless either party gives at least "+(seller.noticeMonths||3)+" months' written notice before the end of the current term.",
     "The setup fee is invoiced on signature, the monthly fee monthly in advance, and invoices above the allowance monthly in arrears. Unused allowance does not carry over.",
-    "A Processed Invoice is each supplier invoice or credit note extracted by the service, counted once.",
+    "A Processed Invoice is each supplier invoice or credit note read by Supvoices, counted once. Files skipped as already uploaded and documents discarded as duplicates or not invoices are not counted.",
     "Invoices are payable within "+(seller.payDays||7)+" days of the invoice date. Prices exclude VAT.",
     ...(r.acct==="xeroAppr"?[apprTerm(p,q.currency)]:[]),
     "This quote is subject to the Supvoices Subscription Terms, Data Processing Agreement, Service Levels and Support, and Acceptable Use Policy (version "+v+"), published at "+base+"."];
@@ -1253,7 +1265,7 @@ function buildOrderPdf(q,p,opts={}){
   if(r.acctMonth) k.para("The monthly subscription fee includes "+(r.acct==="xeroPost"?"Xero posting":"Approval in Xero")+" at "+m(r.acctMonth)+" per month, and the setup fee includes its setup.",{size:8.8,color:MUTED,after:1.5});
   if(r.discPct) k.para("The monthly subscription fee includes a discount of "+n1(r.discPct)+"%"+(r.termPct?" for the "+q.term+"-month initial term":"")+".",{size:8.8,color:MUTED,after:1.5});
   if(num(q.discSetup)) k.para("The setup fee includes a discount of "+num(q.discSetup)+"% (full price "+m(r.setupGross)+").",{size:8.8,color:MUTED,after:1.5});
-  k.para("All prices are in "+(CURNAME[c]||c)+" and exclude VAT. Invoices are payable within "+(seller.payDays||7)+" days of the invoice date. A Processed Invoice is each supplier invoice or credit note extracted by the Service, counted once (see the Subscription Terms)."+(q.poNumber?" Customer purchase order number: "+q.poNumber+".":""),{size:8.8,color:MUTED,after:6});
+  k.para("All prices are in "+(CURNAME[c]||c)+" and exclude VAT. Invoices are payable within "+(seller.payDays||7)+" days of the invoice date. A Processed Invoice is each supplier invoice or credit note read by the Service, counted once; files skipped as already uploaded and documents discarded as duplicates or not invoices are not counted (see the Subscription Terms)."+(q.poNumber?" Customer purchase order number: "+q.poNumber+".":""),{size:8.8,color:MUTED,after:6});
 
   // 4 term
   k.h2("4. Term",50);
@@ -1467,7 +1479,7 @@ function show(v){
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{show(b.dataset.view);window.scrollTo(0,0)});
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["quote","saved","prices"].includes(h))show(h)});
 
-const APP_VERSION="2026-11-04c";$("appVer").textContent=APP_VERSION;
+const APP_VERSION="2026-12-27";$("appVer").textContent=APP_VERSION;
 window.__svq={buildPdf,buildOrderPdf,calc,get state(){return state},get prices(){return prices},get seller(){return seller}};
 fillForm(); fillPrices(); fillSeller(); fillSignCfg(); renderSaved(); render(); renderSign(); showDefaultsInfo(); loadRepoDefaults();
 const h0=location.hash.slice(1); show(["quote","saved","prices"].includes(h0)?h0:"quote");
