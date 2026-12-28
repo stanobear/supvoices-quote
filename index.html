@@ -148,6 +148,7 @@ textarea{min-height:90px;resize:vertical}
 .setup-items .off .nm::after{content:" · left out";font-size:12.5px}
 .setup-total{display:flex;justify-content:space-between;padding:10px 12px;border-top:1px solid var(--line);font-weight:600}
 .setup-total span:last-child{font-family:var(--f-mono)}
+.disc-in{display:grid;grid-template-columns:1fr 7.5em;gap:6px}
 .empty{text-align:center;color:var(--muted);padding:40px 16px}
 details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:14px}
 details summary{padding:14px 16px;cursor:pointer;font-family:var(--f-display);font-weight:600;font-size:16px}
@@ -262,9 +263,18 @@ details li span{color:var(--muted)}
       <div class="f"><label for="acct">Accounting system connection</label>
         <select id="acct" data-k="acct"><option value="none">None</option><option value="xeroPost">Xero posting</option><option value="xeroAppr">Approval in Xero (custom)</option></select>
         <span class="q" id="acctHint">Recommended: approve in Supvoices, post approved bills to Xero.</span></div>
-      <div class="f"><label for="discSetup">Discount on setup</label><div class="suffix"><input id="discSetup" type="number" min="0" max="100" inputmode="decimal" data-k="discSetup"><span>%</span></div></div>
-      <div class="f"><label for="discMonthly">Discount on monthly fee</label><div class="suffix"><input id="discMonthly" type="number" min="0" max="100" inputmode="decimal" data-k="discMonthly"><span>%</span></div>
-        <span class="q">For the whole term.</span></div>
+    </div>
+    <label class="check"><input type="checkbox" id="dmOn" data-k="dmOn"><span><b>Discount on the monthly fee</b><small>Shown on the quote and order form as the original price, the discount and the discounted price.</small></span></label>
+    <div class="grid" id="dmRow">
+      <div class="f"><label for="dmVal">Discount</label><div class="disc-in"><input id="dmVal" type="number" min="0" step="any" inputmode="decimal" data-k="dmVal"><select id="dmType" data-k="dmType" aria-label="Discount type"><option value="pct">%</option><option value="amt">£ a month</option></select></div></div>
+      <div class="f"><label for="dmUntil">Discount ends (optional)</label><input id="dmUntil" type="date" data-k="dmUntil">
+        <span class="q">Leave empty for the whole term.</span></div>
+    </div>
+    <label class="check"><input type="checkbox" id="dsOn" data-k="dsOn"><span><b>Discount on the setup fee</b><small>Shown as the original price, the discount and the discounted price.</small></span></label>
+    <div class="grid" id="dsRow">
+      <div class="f"><label for="dsVal">Discount</label><div class="disc-in"><input id="dsVal" type="number" min="0" step="any" inputmode="decimal" data-k="dsVal"><select id="dsType" data-k="dsType" aria-label="Discount type"><option value="pct">%</option><option value="amt">£</option></select></div></div>
+      <div class="f"><label for="dsUntil">Offer ends (optional)</label><input id="dsUntil" type="date" data-k="dsUntil">
+        <span class="q">The discount applies if signed by this date.</span></div>
     </div>
     <label class="check"><input type="checkbox" id="eaOn" data-k="eaOn"><span><b>Early-adopter offer</b><small>Monthly fee reduced for the first 12 months in return for a testimonial, a reference call per quarter and use of their logo. Printed as a special term on the order form.</small></span></label>
     <div class="f" id="eaPctRow"><label for="eaPct">Early-adopter reduction</label><div class="suffix"><input id="eaPct" type="number" min="0" max="100" inputmode="decimal" data-k="eaPct"><span>%</span></div></div>
@@ -584,7 +594,7 @@ const DEFAULT_SELLER={company:"Supvoices Ltd",companyNo:"",vat:"",web:"supvoices
 const today=()=>new Date().toISOString().slice(0,10);
 const BLANK={company:"",contact:"",contactEmail:"",qdate:today(),currency:"GBP",ressys:"tourplan",users:2,entities:1,
   inv:0,peak:0,suppliers:0,statements:0,minBase:8,minFile:2,pctProb:25,minProb:20,salary:30000,hoursYear:1700,
-  allowance:"",term:"12",training:2,acct:"none",discSetup:0,discMonthly:0,eaOn:false,eaPct:"",
+  allowance:"",term:"12",training:2,acct:"none",discSetup:0,discMonthly:0,dmOn:false,dmType:"pct",dmVal:"",dmUntil:"",dsOn:false,dsType:"pct",dsVal:"",dsUntil:"",eaOn:false,eaPct:"",
   pctStp:50,minStp:0.5,emails:"",minEmail:1,cutRest:40,cutProb:40,notes:"",pdfMsg:"",pdfSavings:false,showYear:false,showSetupItems:true,setupOff:{},
   legalName:"",companyNo:"",taxId:"",region:"",address:"",billingContact:"",noticesEmail:"",startDate:"",goLive:"",signName:"",signTitle:"",poNumber:"",specialTerms:""};
 const SAMPLE=Object.assign({},BLANK,{company:"Example: Highland Coach Tours",contact:"Sample contact",inv:420,peak:900,suppliers:380,statements:4,users:3,minBase:9,pctProb:30,minProb:25,salary:32000,_sample:true});
@@ -602,7 +612,7 @@ if(seller.web==="subvoices.com") seller.web="supvoices.com";
 // payment terms moved from 30 to 7 days (Oct 2026); update devices still on the old default
 if(!seller._v||seller._v<2){if(Number(seller.payDays)===30)seller.payDays=7;seller._v=2;try{localStorage.setItem("svq-seller",JSON.stringify(seller))}catch(e){}}
 let quotes=LS.get("svq-quotes",[]);
-let state=(()=>{const d=LS.get("svq-draft",null);return d?Object.assign({},BLANK,d):Object.assign({},SAMPLE)})();
+let state=(()=>{const d=LS.get("svq-draft",null);return d?migrateDisc(Object.assign({},BLANK,d)):Object.assign({},SAMPLE)})();
 if(state.term==="1") state.term="12";
 let editingId=state._id||null;
 
@@ -627,6 +637,15 @@ function usageCost(n,p){
   const t3n=Math.max(0,over); if(t3n){cost+=t3n*p.t3;parts.push([t3n,p.t3])}
   return {cost,parts};
 }
+// Custom discounts. Older quotes had a plain % in discMonthly / discSetup: read those as a % discount.
+function discOf(s,kind){
+  const legacy=num(kind==="dm"?s.discMonthly:s.discSetup);
+  if(s[kind+"On"]&&num(s[kind+"Val"])>0) return {type:s[kind+"Type"]==="amt"?"amt":"pct",val:num(s[kind+"Val"]),until:s[kind+"Until"]||""};
+  if(legacy>0) return {type:"pct",val:legacy,until:""};
+  return null;
+}
+function discAmount(d,base){if(!d)return 0;return Math.min(base,d.type==="pct"?base*Math.min(100,d.val)/100:d.val)}
+function discText(d,cur){return d.type==="pct"?n1(d.val)+"%":money(d.val,cur,d.val%1?2:0)}
 function calc(s,p){
   const inv=num(s.inv);
   const hourly=num(s.hoursYear)>0?num(s.salary)/num(s.hoursYear):0;
@@ -658,10 +677,13 @@ function calc(s,p){
   if(acctMonth) lines.push([ACCT[acct].short,acctMonth]);
   const gross=lines.reduce((a,l)=>a+l[1],0);
   const termPct=s.term==="24"?p.d24:p.d12;
-  const discPct=Math.min(100,termPct+num(s.discMonthly));
-  const monthlyStd=gross*(1-discPct/100);
+  const discPct=Math.min(100,termPct);
+  const mBase=gross*(1-discPct/100);
+  const dm=discOf(s,"dm"), mDisc=discAmount(dm,mBase);
+  const monthlyStd=mBase-mDisc;
   const eaPct=s.eaOn?Math.min(100,num(s.eaPct!==""&&s.eaPct!=null?s.eaPct:p.eaPct)):0;
   const monthly=monthlyStd*(1-eaPct/100);
+  const mOrig=mBase*(1-eaPct/100);
   const marginal=alw<p.t1to?p.t1:alw<p.t2to?p.t2:p.t3;
   const overPrice=Math.round(marginal*(1+num(p.overPrem)/100)*100)/100;
   const expOverN=Math.max(0,inv-alw), expOver=expOverN*overPrice;
@@ -685,16 +707,21 @@ function calc(s,p){
   const leftOut=new Set(setupFree.map(l=>l[2]));
   const trainShown=leftOut.has("train")?Math.min(trainN,p.trainIncl):trainN;
   const setupGross=setup.reduce((a,l)=>a+l[1],0);
-  const setupNet=setupGross*(1-Math.min(100,num(s.discSetup))/100);
+  const ds=discOf(s,"ds"), sDisc=discAmount(ds,setupGross);
+  const setupNet=setupGross-sDisc;
 
   const net=saved-monthly-expOver;
   const payback=net>0?setupNet/net:Infinity;
   const valuePct=saved>0?(monthly+expOver)/saved*100:Infinity;
   const perInv=alw>0?monthly/alw:0;
-  const year1=(monthly+expOver)*12+setupNet;
+  // Months of the first year that get the monthly discount (all 12 unless it ends sooner).
+  let dmMonths=12;
+  if(dm&&dm.until){const st=dateOf(s.startDate)||dateOf(s.qdate)||new Date(), en=dateOf(dm.until);
+    dmMonths=Math.max(0,Math.min(12,Math.ceil((en-st)/(30.44*864e5))))}
+  const year1=monthly*dmMonths+mOrig*(12-dmMonths)+expOver*12+setupNet;
   const peakFlag=num(s.peak)>0&&num(s.peak)>alw*1.25;
   const peakOverCost=Math.max(0,num(s.peak)-alw)*overPrice;
-  return {emails,peakFlag,peakOverCost,setupAll,setupFree,leftOut,trainShown,acct,acctMonth,hourly,hToday,costToday,hNew,hSaved,saved,fte,alw,autoAlw,lines,gross,subGross,extraEnt,termPct,discPct,monthlyStd,eaPct,monthly,overPrice,expOverN,expOver,peakOverN,
+  return {dm,mDisc,mBase,mOrig,dmMonths,ds,sDisc,emails,peakFlag,peakOverCost,setupAll,setupFree,leftOut,trainShown,acct,acctMonth,hourly,hToday,costToday,hNew,hSaved,saved,fte,alw,autoAlw,lines,gross,subGross,extraEnt,termPct,discPct,monthlyStd,eaPct,monthly,overPrice,expOverN,expOver,peakOverN,
     setup,setupGross,setupNet,trainN,net,payback,valuePct,perInv,year1,inv};
 }
 
@@ -717,7 +744,7 @@ function render(){
   $("rMonthly").textContent=money(r.monthly,c);
   $("rMonthlyS").textContent=n0(r.alw)+" invoices included"+(r.eaPct?" · "+money(r.monthlyStd,c)+" from month 13":"");
   $("rSetup").textContent=money(r.setupNet,c);
-  $("rSetupS").textContent=num(state.discSetup)?num(state.discSetup)+"% off "+money(r.setupGross,c):"";
+  $("rSetupS").textContent=r.sDisc?"Discounted from "+money(r.setupGross,c):"";
   $("rSaved").textContent=money(r.saved,c);
   $("rSavedS").textContent=n0(r.hSaved)+" hours · "+n1(r.fte)+" FTE";
   $("rPayback").textContent=isFinite(r.payback)?(r.payback<1?"< 1 month":n1(r.payback)+" months"):"–";
@@ -737,21 +764,23 @@ function render(){
     L("With Supvoices",n0(r.hNew)+" h · "+money(r.costToday-r.saved,c),"sub")+
     (num(state.peak)?L("Busiest month",n0(num(state.peak))+" invoices"+(r.peakOverN?" · "+n0(r.peakOverN)+" over allowance":""),"sub"):"");
   let h=r.lines.map(l=>L(l[0],money(l[1],c,l[2]?2:0),"sub")).join("");
-  if(r.discPct) h+=L("Discount "+n1(r.discPct)+"%"+(r.termPct?" (incl. "+r.termPct+"% for "+state.term+" months)":""),"−"+money(r.gross-r.monthlyStd,c),"sub");
+  if(r.discPct) h+=L(n1(r.discPct)+"% for a "+state.term+"-month term","−"+money(r.gross-r.mBase,c),"sub");
+  if(r.mDisc) h+=L("Discount "+discText(r.dm,c)+(r.dm.until?" until "+fmtDate(dateOf(r.dm.until)):""),"−"+money(r.mDisc,c),"sub");
   if(r.eaPct) h+=L("Early-adopter "+n1(r.eaPct)+"%, first 12 months","−"+money(r.monthlyStd-r.monthly,c),"sub");
   h+=L("Monthly fee",money(r.monthly,c),"tot");
   h+=L("Above "+n0(r.alw)+" invoices",money(r.overPrice,c,2)+" each","sub");
   h+=r.setup.map(l=>L(l[0],money(l[1],c),"sub")).join("");
-  if(num(state.discSetup)) h+=L("Setup discount "+num(state.discSetup)+"%","−"+money(r.setupGross-r.setupNet,c),"sub");
+  if(r.sDisc) h+=L("Setup discount "+discText(r.ds,c)+(r.ds.until?" if signed by "+fmtDate(dateOf(r.ds.until)):""),"−"+money(r.sDisc,c),"sub");
   h+=L("Setup fee",money(r.setupNet,c),"tot");
   h+=L("First-year total",money(r.year1,c),"tot");
   $("rLines").innerHTML=h;
 
   $("allowanceHint").textContent=num(state.allowance)>0?"Auto would be "+n0(r.autoAlw)+".":"Auto: "+n0(r.autoAlw)+" (volume rounded up to the next 50).";
   $("eaPctRow").hidden=!state.eaOn;
+  $("dmRow").hidden=!state.dmOn; $("dsRow").hidden=!state.dsOn;
   $("emailsHint").textContent=num(state.emails)>0?"Many emails carry several invoices (2.2 on average at a live client).":"Many emails carry several invoices (2.2 on average at a live client). Estimated: "+n0(r.emails)+".";
   $("setupItems").innerHTML=r.setupAll.map(l=>'<label class="'+(l.charged?"":"off")+'"><input type="checkbox" data-setup="'+l[2]+'"'+(l.charged?" checked":"")+'><span class="nm">'+esc(l[0])+'</span><span class="am">'+money(l[1],c)+'</span></label>').join("")
-    +'<div class="setup-total"><span>Setup fee'+(num(state.discSetup)?" after "+num(state.discSetup)+"% discount":"")+'</span><span>'+money(r.setupNet,c)+'</span></div>';
+    +'<div class="setup-total"><span>Setup fee'+(r.sDisc?" after "+discText(r.ds,c)+" discount":"")+'</span><span>'+money(r.setupNet,c)+'</span></div>';
   $("acctHint").textContent={none:"Recommended: approve in Supvoices, post approved bills to Xero.",
     xeroPost:"Approved bills and credit notes go to Xero, with a daily integrity check.",
     xeroAppr:"Custom: needs a signed Integration Specification. Extra days at "+money(num(prices.dayRate),c)+"."}[r.acct];
@@ -905,7 +934,13 @@ $("copyBtn").onclick=()=>copy(summaryText(state,calc(state,prices)),"Summary cop
 
 /* ================= saved list ================= */
 const pricesFor=q=>Object.assign({},DEFAULT_PRICES,q._prices||prices);
-const normalise=q=>{const x=Object.assign({},BLANK,q);if(x.term==="1")x.term="12";return x};
+function migrateDisc(x){
+  const n=v=>{const f=parseFloat(v);return isFinite(f)?f:0};
+  if(!x.dmOn&&n(x.discMonthly)>0){x.dmOn=true;x.dmType="pct";x.dmVal=x.discMonthly}
+  if(!x.dsOn&&n(x.discSetup)>0){x.dsOn=true;x.dsType="pct";x.dsVal=x.discSetup}
+  x.discMonthly=0;x.discSetup=0;return x;
+}
+const normalise=q=>{const x=migrateDisc(Object.assign({},BLANK,q));if(x.term==="1")x.term="12";return x};
 function renderSaved(){
   $("savedCount").textContent=quotes.length?"("+quotes.length+")":"";
   const box=$("savedList");
@@ -1128,8 +1163,8 @@ function buildPdf(q,p){
   // ---- tiles
   const tw=(CW-8)/3, th=31;
   const tiles=[
-    {k:"Setup",v:m(r.setupNet),s:num(q.discSetup)?"One-off, invoiced on signing. "+num(q.discSetup)+"% discount applied.":"One-off, invoiced on signing.",dark:false},
-    {k:"Subscription",v:m(r.monthly),u:"/month",s:r.eaPct?"Months 1 to 12, then "+m(r.monthlyStd)+" a month.":"Monthly in advance.",dark:true},
+    {k:"Setup",v:m(r.setupNet),s:r.sDisc?"One-off. Discounted from "+m(r.setupGross)+(r.ds.until?" if signed by "+fmtDate(dateOf(r.ds.until)):"")+".":"One-off, invoiced on signing.",dark:false},
+    {k:"Subscription",v:m(r.monthly),u:"/month",s:r.mDisc?"Discounted from "+m(r.mOrig)+(r.dm.until?" until "+fmtDate(dateOf(r.dm.until)):"")+".":r.eaPct?"Months 1 to 12, then "+m(r.monthlyStd)+" a month.":"Monthly in advance.",dark:true},
     {k:"Invoices included",pre:"Up to ",v:n0(r.alw),s:"A month. Above that, "+m(r.overPrice,2)+" per invoice.",dark:false}];
   tiles.forEach((t,i)=>{
     const x=L+i*(tw+4);
@@ -1185,6 +1220,23 @@ function buildPdf(q,p){
   const para=(text,size=8.6,color=C.muted)=>{const lines=wrap(text,CW-12,"body",size);return {h:lines.length*lh(size,1.4)+2.5,draw:(x,yy)=>{font("body",size,color);doc.text(lines,x,yy+3.6,{lineHeightFactor:1.4})}}};
   const gap=h=>({h,draw:()=>{}});
 
+  // ---- optional: discounted pricing, original price less discount
+  if(r.mDisc||r.sDisc){
+    const pr=[];
+    if(r.mDisc){
+      pr.push(kv("Monthly subscription",m(r.mOrig)+" /month",{right:true,first:true}));
+      pr.push(kv("Discount "+discText(r.dm,c)+(r.dm.until?", until "+fmtDate(dateOf(r.dm.until)):""),"-"+m(r.mOrig-r.monthly)+" /month",{right:true}));
+      pr.push(kv("Monthly subscription after discount",m(r.monthly)+" /month",{right:true,bold:true}));
+    }
+    if(r.sDisc){
+      if(r.mDisc) pr.push(gap(3));
+      pr.push(kv("Setup fee",m(r.setupGross),{right:true,first:!r.mDisc}));
+      pr.push(kv("Discount "+discText(r.ds,c)+(r.ds.until?", if signed by "+fmtDate(dateOf(r.ds.until)):""),"-"+m(r.sDisc),{right:true}));
+      pr.push(kv("Setup fee after discount",m(r.setupNet),{right:true,bold:true}));
+    }
+    card("Your pricing",pr);
+  }
+
   // ---- what's included
   const inc=["Your own Supvoices instance, hosted in "+(q.region||seller.region||"the UK"),
     "Matching to your vouchers or purchase orders"+(q.ressys==="tourplan"||q.ressys==="nitro"?" in "+RES[q.ressys]:""),
@@ -1202,7 +1254,8 @@ function buildPdf(q,p){
   const kt=[];
   kt.push(["Start",q.startDate?fmtDate(dateOf(q.startDate)):"On signing"]);
   kt.push(["Term",q.term+" months, then renews yearly unless either side gives "+notice+" months' notice"]);
-  if(r.discPct) kt.push(["Discount",n1(r.discPct)+"% on the monthly fee"+(r.termPct?", including "+r.termPct+"% for a "+q.term+"-month term":"")]);
+  if(r.discPct) kt.push(["Term discount",n1(r.discPct)+"% on the monthly fee for a "+q.term+"-month term"]);
+  if(r.mDisc&&r.dm.until) kt.push(["After discount","From "+fmtDate(dateOf(r.dm.until))+" the subscription is "+m(r.mOrig)+" a month"]);
   if(r.eaPct) kt.push(["Founding rate",m(r.monthly)+" a month for months 1 to 12, then "+m(r.monthlyStd)+" a month"]);
   if(q.showYear) kt.push(["First year",m(r.year1)+", covering 12 months of subscription plus setup"]);
   kt.push(["Payment","Setup on signing, subscription monthly in advance. Invoices due within "+pay+" days. Prices in "+(CURNAME[c]||c)+", excluding VAT"]);
@@ -1226,9 +1279,9 @@ function buildPdf(q,p){
   if(q.showSetupItems!==false){
     const label=l=>({supp:"Supplier list import",stmt:"Statement matching rules"}[l[2]]||l[0]);
     r.setup.forEach((l,i)=>su.push(kv(label(l),m(l[1]),{right:true,first:i===0})));
-    if(num(q.discSetup)) su.push(kv("Setup discount "+num(q.discSetup)+"%","-"+m(r.setupGross-r.setupNet),{right:true}));
-    su.push(kv("Setup fee",m(r.setupNet),{right:true,bold:true}));
-  } else su.push(kv("Setup fee, covering the onboarding below",m(r.setupNet),{right:true,bold:true,first:true}));
+    if(r.sDisc){su.push(kv("Setup fee",m(r.setupGross),{right:true}));su.push(kv("Discount "+discText(r.ds,c)+(r.ds.until?", if signed by "+fmtDate(dateOf(r.ds.until)):""),"-"+m(r.sDisc),{right:true}));}
+    su.push(kv(r.sDisc?"Setup fee after discount":"Setup fee",m(r.setupNet),{right:true,bold:true}));
+  } else su.push(kv("Setup fee, covering the onboarding below"+(r.sDisc?", after discount":""),m(r.setupNet),{right:true,bold:true,first:true}));
   su.push(gap(3));
   onboardingItems(q,r).forEach(t=>su.push(tickItem(t.replace(/\.$/,""),CW-12)));
   card("Setup and onboarding",su);
@@ -1321,8 +1374,18 @@ function buildOrderPdf(q,p,opts={}){
 
   // 3 fees
   k.h2("3. Fees",60);
-  const fees=[["Setup fee (one-off)",m(r.setupNet),"On signature"]];
-  if(r.eaPct){
+  const fees=[];
+  if(r.sDisc){
+    fees.push(["Setup fee (one-off), before discount",m(r.setupGross),""]);
+    fees.push(["Setup discount "+discText(r.ds,c)+(r.ds.until?", if signed by "+fmtDate(dateOf(r.ds.until)):""),"-"+m(r.sDisc),""]);
+    fees.push(tot("Setup fee (one-off), after discount",m(r.setupNet),"On signature"));
+  } else fees.push(["Setup fee (one-off)",m(r.setupNet),"On signature"]);
+  if(r.mDisc){
+    fees.push(["Monthly subscription fee (includes the allowance above), before discount",m(r.mOrig)+" per month",""]);
+    fees.push(["Discount "+discText(r.dm,c)+(r.dm.until?", until "+fmtDate(dateOf(r.dm.until)):", for the initial term"),"-"+m(r.mOrig-r.monthly)+" per month",""]);
+    fees.push(tot("Monthly subscription fee, after discount",m(r.monthly)+" per month","Monthly in advance from the Start Date"));
+    if(r.dm.until) fees.push(["Monthly subscription fee from "+fmtDate(dateOf(r.dm.until)),m(r.mOrig)+" per month","Monthly in advance"]);
+  } else if(r.eaPct){
     fees.push(["Monthly subscription fee (includes the allowance above), months 1 to 12",m(r.monthly)+" per month","Monthly in advance from the Start Date"]);
     fees.push(["Monthly subscription fee from month 13",m(r.monthlyStd)+" per month","Monthly in advance"]);
   } else fees.push(["Monthly subscription fee (includes the allowance above)",m(r.monthly)+" per month","Monthly in advance from the Start Date"]);
@@ -1333,8 +1396,7 @@ function buildOrderPdf(q,p,opts={}){
   k.table({head:[["FEE","AMOUNT","WHEN INVOICED"]],columnStyles:{0:{cellWidth:"auto"},1:{cellWidth:44},2:{cellWidth:46}},body:fees});
   if(r.extraEnt) k.para("The monthly subscription fee includes "+r.extraEnt+" additional "+(r.extraEnt>1?"companies":"company")+" at "+m(p.entity)+" per month each.",{size:8.8,color:MUTED,after:1.5});
   if(r.acctMonth) k.para("The monthly subscription fee includes "+(r.acct==="xeroPost"?"Xero posting":"Approval in Xero")+" at "+m(r.acctMonth)+" per month, and the setup fee includes its setup.",{size:8.8,color:MUTED,after:1.5});
-  if(r.discPct) k.para("The monthly subscription fee includes a discount of "+n1(r.discPct)+"%"+(r.termPct?" for the "+q.term+"-month initial term":"")+".",{size:8.8,color:MUTED,after:1.5});
-  if(num(q.discSetup)) k.para("The setup fee includes a discount of "+num(q.discSetup)+"% (full price "+m(r.setupGross)+").",{size:8.8,color:MUTED,after:1.5});
+  if(r.discPct) k.para("The monthly subscription fee includes a discount of "+n1(r.discPct)+"% for the "+q.term+"-month initial term.",{size:8.8,color:MUTED,after:1.5});
   k.para("All prices are in "+(CURNAME[c]||c)+" and exclude VAT. Invoices are payable within "+(seller.payDays||7)+" days of the invoice date. A Processed Invoice is each supplier invoice or credit note read by the Service, counted once; files skipped as already uploaded and documents discarded as duplicates or not invoices are not counted (see the Subscription Terms)."+(q.poNumber?" Customer purchase order number: "+q.poNumber+".":""),{size:8.8,color:MUTED,after:6});
 
   // 4 term
@@ -1452,7 +1514,8 @@ function signSummary(q,p){
   const r=calc(q,p), c=q.currency, m=v=>money(v,c), rows=[];
   rows.push(["Monthly fee",m(r.monthly)+" per month"+(r.eaPct?" (months 1 to 12)":"")]);
   if(r.eaPct) rows.push(["From month 13",m(r.monthlyStd)+" per month"]);
-  rows.push(["Setup fee (one-off)",m(r.setupNet)]);
+  if(r.mDisc) rows.push(["Monthly discount",discText(r.dm,c)+(r.dm.until?" until "+fmtDate(dateOf(r.dm.until)):"")]);
+  rows.push(["Setup fee (one-off)",m(r.setupNet)+(r.sDisc?" (after discount)":"")]);
   rows.push(["Invoices included",n0(r.alw)+" a month"]);
   rows.push(["Above the allowance",money(r.overPrice,c,2)+" per invoice"]);
   if(r.acct!=="none") rows.push(["Accounting connection",ACCT[r.acct].label]);
@@ -1549,7 +1612,7 @@ function show(v){
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{show(b.dataset.view);window.scrollTo(0,0)});
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["quote","saved","prices"].includes(h))show(h)});
 
-const APP_VERSION="2026-12-27d";$("appVer").textContent=APP_VERSION;
+const APP_VERSION="2026-12-28";$("appVer").textContent=APP_VERSION;
 window.__svq={buildPdf,buildOrderPdf,calc,get state(){return state},get prices(){return prices},get seller(){return seller}};
 fillForm(); fillPrices(); fillSeller(); fillSignCfg(); renderSaved(); render(); renderSign(); showDefaultsInfo(); loadRepoDefaults();
 const h0=location.hash.slice(1); show(["quote","saved","prices"].includes(h0)?h0:"quote");
