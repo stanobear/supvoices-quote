@@ -252,6 +252,7 @@ details li span{color:var(--muted)}
 
   <div class="block">
     <div class="bh"><h2>Package</h2><span class="tag">What they get</span></div>
+    <label class="check"><input type="checkbox" id="unlimited" data-k="unlimited"><span><b>Unlimited invoices</b><small>No allowance and no charge per invoice. Adds terms for support hours, extra work at your day rate, and the price fixed for the first term.</small></span></label>
     <div class="grid">
       <div class="f"><label for="allowance">Monthly invoice allowance</label><input id="allowance" type="number" min="0" step="50" inputmode="numeric" data-k="allowance" placeholder="Auto">
         <span class="q" id="allowanceHint">Leave empty to round their volume up to the next 50.</span></div>
@@ -501,6 +502,7 @@ details li span{color:var(--muted)}
       <div class="f"><label for="p_xaDays">Days included in that setup</label><input id="p_xaDays" type="number" data-p="xaDays" inputmode="numeric"></div>
       <div class="f"><label for="p_xaMonth">Approval in Xero, per month</label><input id="p_xaMonth" type="number" step="5" data-p="xaMonth" inputmode="decimal"></div>
       <div class="f"><label for="p_dayRate">Day rate for extra work</label><input id="p_dayRate" type="number" step="25" data-p="dayRate" inputmode="decimal"></div>
+      <div class="f"><label for="p_supHrs">Support hours a month (unlimited plans)</label><input id="p_supHrs" type="number" step="1" data-p="supHrs" inputmode="numeric"></div>
     </div>
   </div>
 
@@ -587,14 +589,14 @@ details li span{color:var(--muted)}
 /* ================= defaults ================= */
 const DEFAULT_PRICES={base:290,incl:150,t1to:500,t1:0.95,t2to:1500,t2:0.70,t3:0.45,overPrem:0,entity:100,min:290,d12:0,d24:10,eaPct:20,valueMax:35,
   onb:900,rsTp:600,rsNi:600,rsOt:1500,spSetup:400,supp:100,stmt:150,trainIncl:2,train:250,
-  xpSetup:750,xpMonth:175,xaSetup:3000,xaDays:4,xaMonth:250,dayRate:600};
+  xpSetup:750,xpMonth:175,xaSetup:3000,xaDays:4,xaMonth:250,dayRate:600,supHrs:5};
 const DEFAULT_SELLER={company:"Supvoices Ltd",companyNo:"",vat:"",web:"supvoices.com",address:"",
   email:"hello@supvoices.com",billing:"accounts@supvoices.com",notices:"legal@supvoices.com",region:"United Kingdom (London)",
   name:"",title:"",docVersion:"1.0",legalBase:"supvoices.com/legal",valid:30,payDays:7,noticeMonths:3,seqNext:1,terms:""};
 const today=()=>new Date().toISOString().slice(0,10);
 const BLANK={company:"",contact:"",contactEmail:"",qdate:today(),currency:"GBP",ressys:"tourplan",users:2,entities:1,
   inv:0,peak:0,suppliers:0,statements:0,minBase:8,minFile:2,pctProb:25,minProb:20,salary:30000,hoursYear:1700,
-  allowance:"",term:"12",training:2,acct:"none",discSetup:0,discMonthly:0,dmOn:false,dmType:"pct",dmVal:"",dmUntil:"",dsOn:false,dsType:"pct",dsVal:"",dsUntil:"",eaOn:false,eaPct:"",
+  allowance:"",term:"12",training:2,acct:"none",discSetup:0,discMonthly:0,unlimited:false,dmOn:false,dmType:"pct",dmVal:"",dmUntil:"",dsOn:false,dsType:"pct",dsVal:"",dsUntil:"",eaOn:false,eaPct:"",
   pctStp:50,minStp:0.5,emails:"",minEmail:1,cutRest:40,cutProb:40,notes:"",pdfMsg:"",pdfSavings:false,showYear:false,showSetupItems:true,setupOff:{},
   legalName:"",companyNo:"",taxId:"",region:"",address:"",billingContact:"",noticesEmail:"",startDate:"",goLive:"",signName:"",signTitle:"",poNumber:"",specialTerms:""};
 const SAMPLE=Object.assign({},BLANK,{company:"Example: Highland Coach Tours",contact:"Sample contact",inv:420,peak:900,suppliers:380,statements:4,users:3,minBase:9,pctProb:30,minProb:25,salary:32000,_sample:true});
@@ -686,7 +688,8 @@ function calc(s,p){
   const mOrig=mBase*(1-eaPct/100);
   const marginal=alw<p.t1to?p.t1:alw<p.t2to?p.t2:p.t3;
   const overPrice=Math.round(marginal*(1+num(p.overPrem)/100)*100)/100;
-  const expOverN=Math.max(0,inv-alw), expOver=expOverN*overPrice;
+  const unl=!!s.unlimited;
+  const expOverN=unl?0:Math.max(0,inv-alw), expOver=expOverN*overPrice;
   const peakOverN=Math.max(0,num(s.peak)-alw);
 
   // setup
@@ -719,9 +722,9 @@ function calc(s,p){
   if(dm&&dm.until){const st=dateOf(s.startDate)||dateOf(s.qdate)||new Date(), en=dateOf(dm.until);
     dmMonths=Math.max(0,Math.min(12,Math.ceil((en-st)/(30.44*864e5))))}
   const year1=monthly*dmMonths+mOrig*(12-dmMonths)+expOver*12+setupNet;
-  const peakFlag=num(s.peak)>0&&num(s.peak)>alw*1.25;
+  const peakFlag=!unl&&num(s.peak)>0&&num(s.peak)>alw*1.25;
   const peakOverCost=Math.max(0,num(s.peak)-alw)*overPrice;
-  return {dm,mDisc,mBase,mOrig,dmMonths,ds,sDisc,emails,peakFlag,peakOverCost,setupAll,setupFree,leftOut,trainShown,acct,acctMonth,hourly,hToday,costToday,hNew,hSaved,saved,fte,alw,autoAlw,lines,gross,subGross,extraEnt,termPct,discPct,monthlyStd,eaPct,monthly,overPrice,expOverN,expOver,peakOverN,
+  return {unl,dm,mDisc,mBase,mOrig,dmMonths,ds,sDisc,emails,peakFlag,peakOverCost,setupAll,setupFree,leftOut,trainShown,acct,acctMonth,hourly,hToday,costToday,hNew,hSaved,saved,fte,alw,autoAlw,lines,gross,subGross,extraEnt,termPct,discPct,monthlyStd,eaPct,monthly,overPrice,expOverN,expOver,peakOverN,
     setup,setupGross,setupNet,trainN,net,payback,valuePct,perInv,year1,inv};
 }
 
@@ -1165,7 +1168,8 @@ function buildPdf(q,p){
   const tiles=[
     {k:"Setup",v:m(r.setupNet),s:r.sDisc?"One-off. Discounted from "+m(r.setupGross)+(r.ds.until?" if signed by "+fmtDate(dateOf(r.ds.until)):"")+".":"One-off, invoiced on signing.",dark:false},
     {k:"Subscription",v:m(r.monthly),u:"/month",s:r.mDisc?"Discounted from "+m(r.mOrig)+(r.dm.until?" until "+fmtDate(dateOf(r.dm.until)):"")+".":r.eaPct?"Months 1 to 12, then "+m(r.monthlyStd)+" a month.":"Monthly in advance.",dark:true},
-    {k:"Invoices included",pre:"Up to ",v:n0(r.alw),s:"A month. Above that, "+m(r.overPrice,2)+" per invoice.",dark:false}];
+    r.unl?{k:"Invoices included",v:"Unlimited",s:"No allowance and no charge per invoice.",dark:false}
+         :{k:"Invoices included",pre:"Up to ",v:n0(r.alw),s:"A month. Above that, "+m(r.overPrice,2)+" per invoice.",dark:false}];
   tiles.forEach((t,i)=>{
     const x=L+i*(tw+4);
     if(t.dark){doc.setFillColor(...C.navy);doc.roundedRect(x,y,tw,th,3,3,"F")}
@@ -1238,7 +1242,7 @@ function buildPdf(q,p){
   }
 
   // ---- what's included
-  const inc=["Your own Supvoices instance, hosted in "+(q.region||seller.region||"the UK"),
+  const inc=["Your own Supvoices instance, hosted in "+theRegion(q.region||seller.region||"the UK"),
     "Matching to your vouchers or purchase orders"+(q.ressys==="tourplan"||q.ressys==="nitro"?" in "+RES[q.ressys]:""),
     "Differences explained, with queries in Teams and supplier correction emails",
     "Your records in your own SharePoint, plus a weekly export",
@@ -1258,6 +1262,8 @@ function buildPdf(q,p){
   if(r.mDisc&&r.dm.until) kt.push(["After discount","From "+fmtDate(dateOf(r.dm.until))+" the subscription is "+m(r.mOrig)+" a month"]);
   if(r.eaPct) kt.push(["Founding rate",m(r.monthly)+" a month for months 1 to 12, then "+m(r.monthlyStd)+" a month"]);
   if(q.showYear) kt.push(["First year",m(r.year1)+", covering 12 months of subscription plus setup"]);
+  if(r.unl){kt.push(["Support","Up to "+(num(p.supHrs)||5)+" hours a month for faults and help using Supvoices. Other work at "+m(num(p.dayRate))+" a day, only with your written approval"]);
+    kt.push(["Price","Fixed for the initial term, then reviewed yearly"]);}
   kt.push(["Payment","Setup on signing, subscription monthly in advance. Invoices due within "+pay+" days. Prices in "+(CURNAME[c]||c)+", excluding VAT"]);
   kt.push(["Next step","Sign the order form "+no+" and return it to "+(seller.email||"us")+". We'll then agree a start date and book your onboarding"]);
   card("Key terms",kt.map((row,i)=>kv(row[0],row[1],{first:i===0})));
@@ -1289,7 +1295,7 @@ function buildPdf(q,p){
   // ---- terms
   const v=seller.docVersion||"1.0", base=(seller.legalBase||"supvoices.com/legal");
   const terms=[
-    "Unused allowance does not carry over. Invoices above the allowance are billed monthly in arrears.",
+    ...(r.unl?unlimitedTerms(q,p):["Unused allowance does not carry over. Invoices above the allowance are billed monthly in arrears."]),
     "A Processed Invoice is each supplier invoice or credit note read by Supvoices, counted once. Files skipped as already uploaded and documents discarded as duplicates or not invoices are not counted.",
     ...(r.acct==="xeroAppr"?[apprTerm(p,q.currency)]:[]),
     "This quote is subject to the Supvoices Terms (version "+v+") published at "+base+"."];
@@ -1306,6 +1312,15 @@ function buildPdf(q,p){
   return doc;
 }
 
+// Terms that come with an unlimited plan: what's unlimited, what support covers, how long the price holds.
+function unlimitedTerms(q,p){
+  const hrs=num(p.supHrs)||5, day=pdfText(money(num(p.dayRate),q.currency));
+  return [
+    "Unlimited invoices: there is no monthly allowance and no charge per invoice for the Customer's own supplier invoices and credit notes. Other companies or entities are added at the price in the fees.",
+    "Support: fixing faults in Supvoices and help using it, up to "+hrs+" hours a month. New features, custom matching rules, process changes, integrations and training beyond the sessions included are quoted separately at "+day+" per day and start only with the Customer's written approval.",
+    "Price: the monthly fee is fixed for the initial term. From the first renewal, the yearly price review in the Subscription Terms applies."];
+}
+const theRegion=r=>/^(United Kingdom|European Union|United States|Netherlands)/.test(r)?"the "+r:r;
 function rsName(q){return q.ressys==="tourplan"||q.ressys==="nitro"?RES[q.ressys]:"your reservation system"}
 function acctLong(q){
   if(q.acct==="xeroPost") return "Xero posting: approved bills and credit notes posted to Xero, with a daily integrity check across Supvoices, "+rsName(q)+" and Xero";
@@ -1318,7 +1333,7 @@ function apprTerm(p,cur){
 function onboardingItems(q,r){
   const rs=q.ressys==="tourplan"||q.ressys==="nitro"?RES[q.ressys]:"your reservation system";
   const out=r.leftOut||new Set(), items=[];
-  if(!out.has("onb")) items.push("Your dedicated Supvoices instance set up in "+(q.region||seller.region||"the agreed hosting region")+".");
+  if(!out.has("onb")) items.push("Your dedicated Supvoices instance set up in "+theRegion(q.region||seller.region||"the agreed hosting region")+".");
   if(!out.has("rs")) items.push(q.ressys==="none"?"Import of your open bookings or purchase orders.":"Connection to "+rs+" and first import of open vouchers or purchase orders.");
   if(!out.has("sp")) items.push("Connection to your SharePoint for records, using the setup guide for your IT team (your IT team completes the Microsoft 365 steps).");
   if(!out.has("supp")) items.push("Import of your supplier list and matching rules (tolerance buffers, auto-post settings).");
@@ -1369,7 +1384,7 @@ function buildOrderPdf(q,p,opts={}){
     ["Accounting system connection",q.acct==="xeroPost"||q.acct==="xeroAppr"?acctLong(q):q.ressys==="tourplan"?"Tourplan: approved supplier invoices are exported to Tourplan":"None"],
     ["Records in your Microsoft 365","Included: invoices, matching, queries and history filed in your SharePoint, plus a weekly export"],
     ["Queries and supplier corrections","Included: Microsoft Teams queries and supplier correction emails"],
-    ["Monthly invoice allowance",n0(r.alw)+" Processed Invoices per calendar month"],
+    ["Monthly invoice allowance",r.unl?"Unlimited Processed Invoices (see section 6)":n0(r.alw)+" Processed Invoices per calendar month"],
   ]});
 
   // 3 fees
@@ -1381,15 +1396,16 @@ function buildOrderPdf(q,p,opts={}){
     fees.push(tot("Setup fee (one-off), after discount",m(r.setupNet),"On signature"));
   } else fees.push(["Setup fee (one-off)",m(r.setupNet),"On signature"]);
   if(r.mDisc){
-    fees.push(["Monthly subscription fee (includes the allowance above), before discount",m(r.mOrig)+" per month",""]);
+    fees.push(["Monthly subscription fee"+(r.unl?" (unlimited invoices)":" (includes the allowance above)")+", before discount",m(r.mOrig)+" per month",""]);
     fees.push(["Discount "+discText(r.dm,c)+(r.dm.until?", until "+fmtDate(dateOf(r.dm.until)):", for the initial term"),"-"+m(r.mOrig-r.monthly)+" per month",""]);
     fees.push(tot("Monthly subscription fee, after discount",m(r.monthly)+" per month","Monthly in advance from the Start Date"));
     if(r.dm.until) fees.push(["Monthly subscription fee from "+fmtDate(dateOf(r.dm.until)),m(r.mOrig)+" per month","Monthly in advance"]);
   } else if(r.eaPct){
-    fees.push(["Monthly subscription fee (includes the allowance above), months 1 to 12",m(r.monthly)+" per month","Monthly in advance from the Start Date"]);
+    fees.push(["Monthly subscription fee"+(r.unl?" (unlimited invoices)":" (includes the allowance above)")+", months 1 to 12",m(r.monthly)+" per month","Monthly in advance from the Start Date"]);
     fees.push(["Monthly subscription fee from month 13",m(r.monthlyStd)+" per month","Monthly in advance"]);
-  } else fees.push(["Monthly subscription fee (includes the allowance above)",m(r.monthly)+" per month","Monthly in advance from the Start Date"]);
-  fees.push(["Invoices above the allowance",m(r.overPrice,2)+" per Processed Invoice","Monthly in arrears"]);
+  } else fees.push(["Monthly subscription fee"+(r.unl?" (unlimited invoices)":" (includes the allowance above)"),m(r.monthly)+" per month","Monthly in advance from the Start Date"]);
+  if(!r.unl) fees.push(["Invoices above the allowance",m(r.overPrice,2)+" per Processed Invoice","Monthly in arrears"]);
+  else fees.push(["Additional work: new features, custom rules, integrations, extra training",m(p.dayRate)+" per day","When delivered, only with your written approval"]);
   fees.push(["Optional: extra training session (remote, 2 hours)",m(p.train),"When delivered"]);
   fees.push(["Optional: extra company / entity",m(p.entity)+" per month","Monthly in advance"]);
   if(r.acct==="xeroAppr") fees.push(["Additional integration days (only with your written approval)",m(p.dayRate)+" per day","When delivered"]);
@@ -1416,6 +1432,7 @@ function buildOrderPdf(q,p,opts={}){
   // 6 special terms
   k.h2("6. Special terms",24); k.y+=2;
   const sp=[];
+  if(r.unl) unlimitedTerms(q,p).forEach(t=>sp.push(t));
   if(r.eaPct) sp.push(earlyAdopterTerm(q,r));
   if(r.acct==="xeroAppr") sp.push(apprTerm(p,q.currency));
   String(q.specialTerms||"").split(/\n+/).map(t=>t.trim()).filter(Boolean).forEach(t=>sp.push(t));
@@ -1516,8 +1533,8 @@ function signSummary(q,p){
   if(r.eaPct) rows.push(["From month 13",m(r.monthlyStd)+" per month"]);
   if(r.mDisc) rows.push(["Monthly discount",discText(r.dm,c)+(r.dm.until?" until "+fmtDate(dateOf(r.dm.until)):"")]);
   rows.push(["Setup fee (one-off)",m(r.setupNet)+(r.sDisc?" (after discount)":"")]);
-  rows.push(["Invoices included",n0(r.alw)+" a month"]);
-  rows.push(["Above the allowance",money(r.overPrice,c,2)+" per invoice"]);
+  if(r.unl) rows.push(["Invoices included","Unlimited"]);
+  else {rows.push(["Invoices included",n0(r.alw)+" a month"]);rows.push(["Above the allowance",money(r.overPrice,c,2)+" per invoice"]);}
   if(r.acct!=="none") rows.push(["Accounting connection",ACCT[r.acct].label]);
   rows.push(["Initial term",q.term+" months"]);
   if(q.startDate) rows.push(["Start date",fmtDate(dateOf(q.startDate))]);
@@ -1612,7 +1629,7 @@ function show(v){
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{show(b.dataset.view);window.scrollTo(0,0)});
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["quote","saved","prices"].includes(h))show(h)});
 
-const APP_VERSION="2026-12-28";$("appVer").textContent=APP_VERSION;
+const APP_VERSION="2026-12-29";$("appVer").textContent=APP_VERSION;
 window.__svq={buildPdf,buildOrderPdf,calc,get state(){return state},get prices(){return prices},get seller(){return seller}};
 fillForm(); fillPrices(); fillSeller(); fillSignCfg(); renderSaved(); render(); renderSign(); showDefaultsInfo(); loadRepoDefaults();
 const h0=location.hash.slice(1); show(["quote","saved","prices"].includes(h0)?h0:"quote");

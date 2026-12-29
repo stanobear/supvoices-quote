@@ -29,7 +29,8 @@
     "xaSetup": 3000,
     "xaDays": 4,
     "xaMonth": 250,
-    "dayRate": 600
+    "dayRate": 600,
+    "supHrs": 5
   },
   "seller": {
     "company": "SR TravelTech Services Ltd",
